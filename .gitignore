@@ -1,0 +1,19 @@
+# Python / Backend
+backend/venv/
+backend/.env
+backend/__pycache__/
+backend/*.pyc
+backend/data/*.json
+
+# Node / Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

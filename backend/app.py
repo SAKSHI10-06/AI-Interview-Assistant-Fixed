@@ -1,0 +1,199 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Optional, Union, Dict, Any
+
+from candidate_service import load_candidates, get_candidate, get_completed_days
+from curriculum_service import load_curriculum, get_day
+from session_manager import (
+    create_session,
+    get_session,
+    add_question,
+    add_answer,
+    next_day,
+    get_current_day_index,
+    get_history
+)
+from interview_engine import generate_question
+from evaluator import evaluate_answer
+from followup_engine import generate_followup
+from feedback_engine import generate_feedback
+
+app = FastAPI(title="AI Technical Interview Agent Backend")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class InterviewRequest(BaseModel):
+    sessionId: str
+    candidate: Optional[Union[Dict[str, Any], str]] = None
+    candidateId: Optional[str] = None
+    message: Optional[str] = None
+    forceEnd: Optional[bool] = False
+
+def get_day_title_str(day_number: int) -> str:
+    day_obj = get_day(day_number)
+    if day_obj and day_obj.get("title"):
+        return f"Day {day_number}: {day_obj.get('title')}"
+    return f"Day {day_number}"
+
+@app.get("/")
+def home():
+    return {"message": "AI Technical Interview Agent Backend is Running 🚀"}
+
+@app.get("/api/candidates")
+def list_candidates():
+    return {"candidates": load_candidates()}
+
+@app.get("/api/curriculum")
+def view_curriculum():
+    return load_curriculum()
+
+@app.post("/api/interview")
+def interview(request: InterviewRequest):
+    session_id = request.sessionId
+    session = get_session(session_id)
+
+    raw_candidate = request.candidate or request.candidateId
+
+    # -------------------------------------------------------------
+    # 0. FORCE END PATTERN
+    # -------------------------------------------------------------
+    if request.forceEnd is True and session:
+        feedback = generate_feedback(session.get("history", []))
+        return {
+            "reply": "Interview ended. Your feedback scorecard has been generated based on all responses so far.",
+            "done": True,
+            "feedback": feedback,
+            "meta": {
+                "questionCount": session.get("questionCount", 0),
+                "daysCovered": session.get("daysCovered", [])
+            }
+        }
+
+    # -------------------------------------------------------------
+    # 1. INITIALIZE / START INTERVIEW SESSION
+    # -------------------------------------------------------------
+    if session is None or (raw_candidate is not None and (request.message is None or request.message.strip() == "")):
+        candidate_obj = get_candidate(raw_candidate) or (load_candidates()[0] if load_candidates() else None)
+        
+        if not candidate_obj:
+            return {"reply": "Candidate profile not found.", "done": True}
+
+        session = create_session(session_id, candidate_obj)
+        completed_days = get_completed_days(candidate_obj)
+        
+        if not completed_days:
+            completed_days = [7, 8, 12, 16, 22, 23, 28, 31]
+
+        first_day_num = completed_days[0]
+        first_question = generate_question(candidate_obj, first_day_num)
+
+        add_question(session_id, first_question, day_number=first_day_num, is_followup=False)
+
+        candidate_name = candidate_obj.get("member", {}).get("name", "Candidate")
+        title_tag = get_day_title_str(first_day_num)
+        greeting = f"Welcome {candidate_name} to your AI Engineering Technical Interview.\n\n[{title_tag}]\n{first_question}"
+
+        return {
+            "reply": greeting,
+            "done": False,
+            "meta": {
+                "questionCount": session.get("questionCount", 1),
+                "daysCovered": session.get("daysCovered", [first_day_num]),
+                "currentDayTitle": title_tag
+            }
+        }
+
+    # -------------------------------------------------------------
+    # 2. CONVERSATION TURN
+    # -------------------------------------------------------------
+    history = session.get("history", [])
+    if not history:
+        return {"reply": "Session error: no active question found.", "done": True}
+
+    last_turn = history[-1]
+    last_question = last_turn.get("question", "")
+    candidate_answer = request.message or ""
+
+    # Evaluate candidate answer
+    eval_result = evaluate_answer(last_question, candidate_answer)
+    add_answer(session_id, candidate_answer, evaluation=eval_result)
+
+    question_count = session.get("questionCount", 0)
+    days_covered = session.get("daysCovered", [])
+    candidate_obj = get_candidate(session.get("candidate")) or load_candidates()[0]
+    completed_days = get_completed_days(candidate_obj) or [7, 8, 12, 16, 22, 23, 28, 31]
+
+    # -------------------------------------------------------------
+    # 3. CHECK END OF INTERVIEW CONDITION (Min 8 Qs AND >= 4 Days)
+    # -------------------------------------------------------------
+    if question_count >= 8 and len(days_covered) >= 4:
+        feedback = generate_feedback(session.get("history", []))
+        return {
+            "reply": "Thank you for completing the AI Engineering Technical Interview! Here is your comprehensive evaluation feedback report.",
+            "done": True,
+            "feedback": feedback,
+            "meta": {
+                "questionCount": question_count,
+                "daysCovered": days_covered
+            }
+        }
+
+    # -------------------------------------------------------------
+    # 4. ADAPTIVE FOLLOW-UP QUESTION
+    # -------------------------------------------------------------
+    if eval_result.get("followup_needed") and not last_turn.get("isFollowup") and question_count < 8:
+        followup_q = generate_followup(last_question, candidate_answer, eval_result.get("feedback", ""))
+        current_day_num = last_turn.get("day")
+        add_question(session_id, followup_q, day_number=current_day_num, is_followup=True)
+        title_tag = get_day_title_str(current_day_num) if current_day_num else None
+        return {
+            "reply": followup_q,
+            "done": False,
+            "meta": {
+                "questionCount": session.get("questionCount", question_count + 1),
+                "daysCovered": days_covered,
+                "currentDayTitle": title_tag
+            }
+        }
+
+    # -------------------------------------------------------------
+    # 5. ADVANCE TO NEXT CURRICULUM DAY QUESTION
+    # -------------------------------------------------------------
+    next_day(session_id)
+    current_index = get_current_day_index(session_id)
+
+    if current_index >= len(completed_days):
+        if question_count >= 8:
+            feedback = generate_feedback(session.get("history", []))
+            return {
+                "reply": "Interview completed! Here is your evaluation feedback.",
+                "done": True,
+                "feedback": feedback,
+                "meta": {
+                    "questionCount": question_count,
+                    "daysCovered": days_covered
+                }
+            }
+        current_index = current_index % len(completed_days)
+
+    next_day_num = completed_days[current_index]
+    next_q = generate_question(candidate_obj, next_day_num)
+    add_question(session_id, next_q, day_number=next_day_num, is_followup=False)
+    title_tag = get_day_title_str(next_day_num)
+
+    return {
+        "reply": f"[{title_tag}]\n{next_q}",
+        "done": False,
+        "meta": {
+            "questionCount": session.get("questionCount", question_count + 1),
+            "daysCovered": session.get("daysCovered", days_covered),
+            "currentDayTitle": title_tag
+        }
+    }
