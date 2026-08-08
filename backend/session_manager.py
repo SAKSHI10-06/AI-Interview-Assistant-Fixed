@@ -5,6 +5,7 @@ sessions = {}
 def create_session(session_id, candidate_data):
     """
     candidate_data can be a candidate dictionary or candidate_id string.
+    Always resets session state to 0 for a clean new interview session.
     """
     sessions[session_id] = {
         "candidate": candidate_data,

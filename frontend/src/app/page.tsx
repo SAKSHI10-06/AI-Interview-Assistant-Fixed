@@ -173,8 +173,20 @@ function CandidateSetupScreen({
           const passedCount = c.missions.filter((m) => m.passed === true && !m.skipped).length;
           const skippedCount = c.missions.filter((m) => m.skipped).length;
           const failedCount = c.missions.filter((m) => m.passed === false && !m.skipped).length;
-          const totalMissions = c.missions.length;
-          const passPercent = Math.round((passedCount / totalMissions) * 100);
+          const totalCohortDays = 31;
+          const completedMissionsCount = c.signals?.missionsCompleted ?? passedCount;
+          const passPercent = Math.round((completedMissionsCount / totalCohortDays) * 100);
+
+          let tierBadge = "Advanced Cohort";
+          let tierClass = "bg-indigo-50 text-indigo-700 border-indigo-200";
+          if (passPercent < 65) {
+            tierBadge = "Developing Cohort";
+            tierClass = "bg-amber-50 text-amber-700 border-amber-200";
+          } else if (passPercent < 85) {
+            tierBadge = "Proficient Cohort";
+            tierClass = "bg-emerald-50 text-emerald-700 border-emerald-200";
+          }
+
           const initials = c.member.name
             .split(" ")
             .map((w) => w[0])
@@ -234,26 +246,30 @@ function CandidateSetupScreen({
               {/* Mission progress */}
               <div className="mb-3">
                 <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-                  <span>Missions Passed</span>
-                  <span className="font-semibold text-slate-700">
-                    {passedCount}/{totalMissions} ({passPercent}%)
+                  <span className="font-medium text-slate-700">31-Day Cohort Level</span>
+                  <span className="font-semibold text-indigo-700">
+                    {completedMissionsCount}/31 Days ({passPercent}%)
                   </span>
                 </div>
                 <ProgressBar
-                  value={passedCount}
-                  max={totalMissions}
-                  color={isSelected ? "indigo" : "emerald"}
+                  value={completedMissionsCount}
+                  max={totalCohortDays}
+                  color={isSelected ? "indigo" : passPercent >= 85 ? "indigo" : "emerald"}
                 />
               </div>
 
               {/* Signal chips */}
               <div className="flex flex-wrap gap-1.5">
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${tierClass}`}>
+                  <Award className="w-2.5 h-2.5" />
+                  {tierBadge}
+                </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
                   <Flame className="w-2.5 h-2.5" />
                   {c.signals.commitDays}d active
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
-                  {c.signals.missionsFirstTry} first-try
+                  {c.signals.missionsFirstTry} 1st-try
                 </span>
                 {skippedCount > 0 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-100">
@@ -590,15 +606,35 @@ function FeedbackScorecardScreen({
   feedback: InterviewFeedback;
   candidateName: string;
 }) {
-  // Extract readiness score from summary (we embed it there)
-  const scoreMatch = feedback.summary.match(/readiness score:\s*(\d+)%/i);
-  const score = scoreMatch ? parseInt(scoreMatch[1]) : 78;
+  // Extract readiness score from summary
+  const scoreMatch = feedback.summary.match(/readiness score:\s*(\d+)%/i) || feedback.summary.match(/(\d+)%/);
+  const score = scoreMatch ? parseInt(scoreMatch[1]) : 0;
   const scoreLabel =
     score >= 85
       ? "Strong Hire Signal"
       : score >= 65
         ? "Moderate Readiness"
-        : "Needs Development";
+        : score > 0
+          ? "Needs Development"
+          : "Incomplete / No Answers";
+
+  const scoreColor =
+    score >= 85
+      ? "text-indigo-600"
+      : score >= 65
+        ? "text-emerald-600"
+        : score > 0
+          ? "text-amber-600"
+          : "text-red-600";
+
+  const badgeClass =
+    score >= 85
+      ? "bg-indigo-50 text-indigo-700 border-indigo-100"
+      : score >= 65
+        ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+        : score > 0
+          ? "bg-amber-50 text-amber-700 border-amber-100"
+          : "bg-red-50 text-red-700 border-red-100";
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16">
@@ -606,9 +642,9 @@ function FeedbackScorecardScreen({
       <div className="bg-white rounded-2xl border border-slate-200 p-8 mb-8 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
           <div className="flex-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium mb-4 border border-emerald-100">
+            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium mb-4 border ${badgeClass}`}>
               <ShieldCheck className="w-3.5 h-3.5" />
-              Interview Complete · Assessment Validated
+              {score === 0 ? "Interview Terminated · No Answers Provided" : "Interview Complete · Assessment Validated"}
             </div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-3">
               Technical Assessment Report
@@ -622,13 +658,13 @@ function FeedbackScorecardScreen({
           </div>
           <div className="flex-shrink-0 flex flex-col items-center gap-3">
             <div className="bg-slate-50 rounded-xl border border-slate-200 p-6 text-center min-w-[160px] w-full">
-              <div className="text-4xl font-bold text-indigo-600 mb-1">
+              <div className={`text-4xl font-bold mb-1 ${scoreColor}`}>
                 {score}%
               </div>
               <div className="text-xs font-medium text-slate-500 mb-2">
                 Overall Readiness
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}`}>
                 <TrendingUp className="w-3 h-3" />
                 {scoreLabel}
               </span>

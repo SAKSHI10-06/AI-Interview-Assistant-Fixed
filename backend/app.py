@@ -3,7 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, Union, Dict, Any
 
-from candidate_service import load_candidates, get_candidate, get_completed_days
+from candidate_service import (
+    load_candidates,
+    get_candidate,
+    get_completed_days,
+    get_candidate_completion_metrics,
+    select_initial_day_for_candidate,
+    get_cohort_curriculum_days
+)
 from curriculum_service import load_curriculum, get_day
 from session_manager import (
     create_session,
@@ -87,15 +94,15 @@ def interview(request: InterviewRequest):
 
         session = create_session(session_id, candidate_obj)
         completed_days = get_completed_days(candidate_obj)
-        
         if not completed_days:
-            completed_days = [7, 8, 12, 16, 22, 23, 28, 31]
+            completed_days = [1, 3, 7, 8, 12, 16, 22, 23, 28, 31]
 
-        first_day_num = completed_days[0]
-        first_question = generate_question(candidate_obj, first_day_num)
+        first_day_num = select_initial_day_for_candidate(candidate_obj, completed_days)
+        first_question = generate_question(candidate_obj, first_day_num, history=[])
 
         add_question(session_id, first_question, day_number=first_day_num, is_followup=False)
 
+        candidate_metrics = get_candidate_completion_metrics(candidate_obj)
         candidate_name = candidate_obj.get("member", {}).get("name", "Candidate")
         title_tag = get_day_title_str(first_day_num)
         greeting = f"Welcome {candidate_name} to your AI Engineering Technical Interview.\n\n[{title_tag}]\n{first_question}"
@@ -106,7 +113,8 @@ def interview(request: InterviewRequest):
             "meta": {
                 "questionCount": session.get("questionCount", 1),
                 "daysCovered": session.get("daysCovered", [first_day_num]),
-                "currentDayTitle": title_tag
+                "currentDayTitle": title_tag,
+                "candidateMetrics": candidate_metrics
             }
         }
 
@@ -128,7 +136,7 @@ def interview(request: InterviewRequest):
     question_count = session.get("questionCount", 0)
     days_covered = session.get("daysCovered", [])
     candidate_obj = get_candidate(session.get("candidate")) or load_candidates()[0]
-    completed_days = get_completed_days(candidate_obj) or [7, 8, 12, 16, 22, 23, 28, 31]
+    cohort_days = get_cohort_curriculum_days(candidate_obj)
 
     # -------------------------------------------------------------
     # 3. CHECK END OF INTERVIEW CONDITION (Min 8 Qs AND >= 4 Days)
@@ -170,7 +178,7 @@ def interview(request: InterviewRequest):
     next_day(session_id)
     current_index = get_current_day_index(session_id)
 
-    if current_index >= len(completed_days):
+    if current_index >= len(cohort_days):
         if question_count >= 8:
             feedback = generate_feedback(session.get("history", []))
             return {
@@ -182,10 +190,10 @@ def interview(request: InterviewRequest):
                     "daysCovered": days_covered
                 }
             }
-        current_index = current_index % len(completed_days)
+        current_index = current_index % len(cohort_days)
 
-    next_day_num = completed_days[current_index]
-    next_q = generate_question(candidate_obj, next_day_num)
+    next_day_num = cohort_days[current_index]
+    next_q = generate_question(candidate_obj, next_day_num, history=session.get("history", []))
     add_question(session_id, next_q, day_number=next_day_num, is_followup=False)
     title_tag = get_day_title_str(next_day_num)
 

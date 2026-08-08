@@ -21,6 +21,12 @@ STOP_WORDS = {
 }
 
 def generate_followup(question, answer, feedback):
+    lower_ans = answer.lower().strip()
+    evasive_keywords = ["don't know", "dont know", "idk", "pata nahi", "no idea", "not sure", "skip", "pass", "whatever", "tell me"]
+    
+    if any(k in lower_ans for k in evasive_keywords) or len(answer.strip()) < 5:
+        return "Since you mentioned you are unfamiliar with that specific detail, let's step back: What high-level goal or problem does that core technical component solve in an AI system?"
+
     prompt = f"""
 You are a Senior AI Technical Interviewer evaluating a candidate's answer in a technical interview.
 
@@ -48,9 +54,6 @@ Instructions:
         cleaned = llm_response.strip().strip('"').strip("'")
         if len(cleaned) > 10 and "?" in cleaned:
             return cleaned
-
-    # Intelligent Keyword-Aware Follow-up Generator (fallback when LLM API unavailable)
-    lower_ans = answer.lower()
 
     # Specialized Technical Concept Mapping
     if "redis" in lower_ans or "memcached" in lower_ans:
@@ -98,19 +101,27 @@ Instructions:
     elif "docker" in lower_ans or "container" in lower_ans:
         return "You mentioned Docker containerization. How do you structure multi-stage builds to optimize image size for AI model dependencies?"
 
-    # Smart Dynamic Technical Word Extraction (filters out English & Hinglish stop words)
+    # Smart Dynamic Multi-Word Extraction (extracts 1-3 technical words/concepts from candidate's exact answer)
     words = [re.sub(r'[^\w\s\-\.]', '', w) for w in answer.split()]
     tech_candidates = []
     
     for w in words:
         w_lower = w.lower()
         if len(w) >= 3 and w_lower not in STOP_WORDS:
-            # Check if uppercase acronym (API, JWT, RAG, SQL, REST, DB, LLM, etc.) or camelCase/capitalized
+            # Check if uppercase acronym, capitalized tech term, or non-stopword tech term
             if w.isupper() or any(c.isupper() for c in w[1:]) or len(w) >= 4:
-                tech_candidates.append(w)
+                if w not in tech_candidates:
+                    tech_candidates.append(w)
 
     if tech_candidates:
-        concept = tech_candidates[0]
-        return f"In your response, you mentioned '{concept}'. Could you elaborate on the specific architectural trade-offs and edge cases you consider when implementing {concept} in production?"
+        extracted = tech_candidates[:3]
+        if len(extracted) == 1:
+            quoted_terms = f"'{extracted[0]}'"
+        elif len(extracted) == 2:
+            quoted_terms = f"'{extracted[0]}' and '{extracted[1]}'"
+        else:
+            quoted_terms = f"'{extracted[0]}', '{extracted[1]}', and '{extracted[2]}'"
+            
+        return f"In your response, you explicitly highlighted {quoted_terms}. How do you handle production edge cases, latency bottlenecks, and failure modes when deploying {extracted[0]} in a high-throughput system?"
 
-    return "Regarding your technical response: Could you elaborate on the specific architectural trade-offs and edge-case handling you implemented for that approach?"
+    return "Regarding your technical response: Could you elaborate on the specific architectural trade-offs, concurrency handling, and production failure modes for that approach?"

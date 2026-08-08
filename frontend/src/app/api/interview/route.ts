@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 
-const FASTAPI_BACKEND_URL = process.env.FASTAPI_BACKEND_URL || "http://127.0.0.1:8000/api/interview";
+const FASTAPI_BACKEND_URL = process.env.FASTAPI_BACKEND_URL || "http://127.0.0.1:8005/api/interview";
 
 export async function POST(request: NextRequest) {
   try {
