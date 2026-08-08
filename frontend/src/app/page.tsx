@@ -611,16 +611,18 @@ function InterviewRoomScreen({
         </div>
 
         {/* End Interview CTA */}
-        <div className="mt-auto p-6 border-t border-slate-100">
-          <button
-            onClick={onEndInterview}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-slate-900/15 cursor-pointer"
-          >
-            <BarChart3 className="w-4 h-4" />
-            End Interview
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        {!hasEnded && (
+          <div className="mt-auto p-6 border-t border-slate-100">
+            <button
+              onClick={onEndInterview}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-slate-900/15 cursor-pointer"
+            >
+              <BarChart3 className="w-4 h-4" />
+              End Interview
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -642,36 +644,6 @@ function FeedbackScorecardScreen({
   onRestartCurrentCandidate?: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<"ALL" | "IMPROVEMENT" | "SOLID">("ALL");
-
-  // Extract readiness score from summary
-  const scoreMatch = feedback.summary.match(/readiness score:\s*(\d+)%/i) || feedback.summary.match(/(\d+)%/);
-  const score = scoreMatch ? parseInt(scoreMatch[1]) : 0;
-  const scoreLabel =
-    score >= 85
-      ? "Strong Hire Signal"
-      : score >= 65
-        ? "Moderate Readiness"
-        : score > 0
-          ? "Needs Development"
-          : "Incomplete / No Answers";
-
-  const scoreColor =
-    score >= 85
-      ? "text-indigo-600"
-      : score >= 65
-        ? "text-emerald-600"
-        : score > 0
-          ? "text-amber-600"
-          : "text-red-600";
-
-  const badgeClass =
-    score >= 85
-      ? "bg-indigo-50 text-indigo-700 border-indigo-100"
-      : score >= 65
-        ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-        : score > 0
-          ? "bg-amber-50 text-amber-700 border-amber-100"
-          : "bg-red-50 text-red-700 border-red-100";
 
   let breakdown = feedback.dayWiseBreakdown || [];
 
@@ -728,6 +700,42 @@ function FeedbackScorecardScreen({
     breakdown = generated;
   }
 
+  // Calculate mathematical readiness percentage score strictly from evaluated breakdown turns
+  const validEvaluatedItems = breakdown.filter(
+    (item) => item.answer && item.answer !== "(No response provided)" && !/don't know|not sure|pata nahi|idk/i.test(item.answer)
+  );
+  const totalEarnedPoints = validEvaluatedItems.reduce((acc, item) => acc + (item.score || 0), 0);
+  const totalPossiblePoints = Math.max(8, breakdown.length) * 10;
+  const score = breakdown.length === 0 || validEvaluatedItems.length === 0
+    ? 0
+    : Math.min(98, Math.max(0, Math.round((totalEarnedPoints / totalPossiblePoints) * 100)));
+
+  const scoreLabel =
+    score >= 85
+      ? "Strong Hire Signal"
+      : score >= 65
+        ? "Moderate Readiness"
+        : score > 0
+          ? "Needs Development"
+          : "Incomplete / No Answers";
+
+  const scoreColor =
+    score >= 85
+      ? "text-indigo-600"
+      : score >= 65
+        ? "text-emerald-600"
+        : score > 0
+          ? "text-amber-600"
+          : "text-red-600";
+
+  const badgeClass =
+    score >= 85
+      ? "bg-indigo-50 text-indigo-700 border-indigo-100"
+      : score >= 65
+        ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+        : score > 0
+          ? "bg-amber-50 text-amber-700 border-amber-100"
+          : "bg-red-50 text-red-700 border-red-100";
   const filteredBreakdown = breakdown.filter((item) => {
     if (activeTab === "IMPROVEMENT") return item.score < 8;
     if (activeTab === "SOLID") return item.score >= 8;
