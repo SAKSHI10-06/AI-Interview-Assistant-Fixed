@@ -1,5 +1,26 @@
 @import "tailwindcss";
 
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+  }
+
+  a[href]:after {
+    content: none !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;

@@ -2,6 +2,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, Union, Dict, Any
+import json
+from pathlib import Path
 
 from candidate_service import (
     load_candidates,
@@ -19,7 +21,9 @@ from session_manager import (
     add_answer,
     next_day,
     get_current_day_index,
-    get_history
+    get_history,
+    complete_session,
+    get_completed_session_metrics,
 )
 from interview_engine import generate_question
 from evaluator import evaluate_answer
@@ -30,7 +34,7 @@ app = FastAPI(title="AI Technical Interview Agent Backend")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -52,6 +56,36 @@ def get_day_title_str(day_number: int) -> str:
 @app.get("/")
 def home():
     return {"message": "AI Technical Interview Agent Backend is Running 🚀"}
+
+@app.get("/api/cohort-stats")
+def cohort_stats():
+    """Return aggregate mission completion metrics for the current cohort."""
+    base_dir = Path(__file__).resolve().parent
+    workspace_root = base_dir.parent
+    candidate_data_files = [
+        workspace_root / "data" / "candidate_profiles.json",
+        base_dir / "data" / "candidate_profiles.json",
+        workspace_root / "frontend" / "candidates.json",
+    ]
+    profiles_file = next((path for path in candidate_data_files if path.is_file()), None)
+    if profiles_file is None:
+        raise HTTPException(status_code=404, detail="Candidate profiles file was not found")
+    try:
+        with profiles_file.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+    except json.JSONDecodeError as error:
+        raise HTTPException(status_code=500, detail="Candidate profiles file contains invalid JSON") from error
+
+    candidates = payload.get("candidates", payload if isinstance(payload, list) else [])
+    total_candidates = len(candidates)
+    session_metrics = get_completed_session_metrics()
+    completed_interviews = min(session_metrics["completedInterviews"], total_candidates)
+    return {
+        "totalCandidates": total_candidates,
+        "avgPassRate": session_metrics["avgPassRate"],
+        "completedInterviews": completed_interviews,
+        "pendingInterviews": total_candidates - completed_interviews,
+    }
 
 @app.get("/api/candidates")
 def list_candidates():
@@ -76,6 +110,7 @@ def interview(request: InterviewRequest):
         q_count = session.get("questionCount", 0) if session else 0
         d_covered = session.get("daysCovered", []) if session else []
         feedback = generate_feedback(history)
+        complete_session(session_id)
         return {
             "reply": "🏁 **Interview Ended.** Thank you for completing the technical interview! Your feedback scorecard has been generated.",
             "done": True,
@@ -146,6 +181,7 @@ def interview(request: InterviewRequest):
     # -------------------------------------------------------------
     if question_count >= 8 and len(days_covered) >= 4:
         feedback = generate_feedback(session.get("history", []))
+        complete_session(session_id)
         return {
             "reply": "Thank you for completing the AI Engineering Technical Interview! Here is your comprehensive evaluation feedback report.",
             "done": True,
@@ -195,6 +231,7 @@ def interview(request: InterviewRequest):
     if current_index >= len(cohort_days):
         if question_count >= 8:
             feedback = generate_feedback(session.get("history", []))
+            complete_session(session_id)
             return {
                 "reply": "Interview completed! Here is your evaluation feedback.",
                 "done": True,
