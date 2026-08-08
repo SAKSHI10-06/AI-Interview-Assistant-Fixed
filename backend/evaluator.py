@@ -5,7 +5,12 @@ TECHNICAL_TERMS = [
     "hnsw", "efsearch", "ann", "re-ranking", "reranking", "bm25", "cosine", "dot product",
     "embedding", "vector", "chunking", "token", "prompt", "few-shot", "chain-of-thought",
     "function calling", "tool call", "mcp", "agent", "peft", "lora", "guardrail",
-    "docker", "kubernetes", "sse", "websocket", "top-k", "latency", "recall"
+    "docker", "kubernetes", "sse", "websocket", "top-k", "latency", "recall",
+    "redis", "memcached", "jwt", "bearer", "session", "stateless", "sessionid",
+    "postgres", "postgresql", "mongodb", "sql", "database", "cache", "caching",
+    "fastapi", "django", "flask", "express", "async", "await", "asynchronous",
+    "microservice", "microservices", "kafka", "rabbitmq", "queue", "pubsub",
+    "rag", "retrieval", "pinecone", "chroma", "qdrant", "weaviate", "faiss", "llm"
 ]
 
 def evaluate_answer(question, answer):

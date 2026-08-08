@@ -153,8 +153,9 @@ def interview(request: InterviewRequest):
         current_day_num = last_turn.get("day")
         add_question(session_id, followup_q, day_number=current_day_num, is_followup=True)
         title_tag = get_day_title_str(current_day_num) if current_day_num else None
+        reply_text = f"[{title_tag}]\n{followup_q}" if title_tag else followup_q
         return {
-            "reply": followup_q,
+            "reply": reply_text,
             "done": False,
             "meta": {
                 "questionCount": session.get("questionCount", question_count + 1),
