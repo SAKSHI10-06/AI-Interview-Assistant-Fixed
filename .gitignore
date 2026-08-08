@@ -1,3 +1,8 @@
+# Environment Variables
+.env
+.env*
+*.env
+
 # Python / Backend
 backend/venv/
 backend/.env

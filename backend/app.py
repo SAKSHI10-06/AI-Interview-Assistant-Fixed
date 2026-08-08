@@ -71,15 +71,18 @@ def interview(request: InterviewRequest):
     # -------------------------------------------------------------
     # 0. FORCE END PATTERN
     # -------------------------------------------------------------
-    if request.forceEnd is True and session:
-        feedback = generate_feedback(session.get("history", []))
+    if request.forceEnd is True:
+        history = session.get("history", []) if session else []
+        q_count = session.get("questionCount", 0) if session else 0
+        d_covered = session.get("daysCovered", []) if session else []
+        feedback = generate_feedback(history)
         return {
-            "reply": "Interview ended. Your feedback scorecard has been generated based on all responses so far.",
+            "reply": "🏁 **Interview Ended.** Thank you for completing the technical interview! Your feedback scorecard has been generated.",
             "done": True,
             "feedback": feedback,
             "meta": {
-                "questionCount": session.get("questionCount", 0),
-                "daysCovered": session.get("daysCovered", [])
+                "questionCount": q_count,
+                "daysCovered": d_covered
             }
         }
 
@@ -156,12 +159,20 @@ def interview(request: InterviewRequest):
     # -------------------------------------------------------------
     # 4. ADAPTIVE FOLLOW-UP QUESTION
     # -------------------------------------------------------------
+    ack_msg = eval_result.get("ack_message", "").strip()
+
     if eval_result.get("followup_needed") and not last_turn.get("isFollowup") and question_count < 8:
         followup_q = generate_followup(last_question, candidate_answer, eval_result.get("feedback", ""))
         current_day_num = last_turn.get("day")
         add_question(session_id, followup_q, day_number=current_day_num, is_followup=True)
         title_tag = get_day_title_str(current_day_num) if current_day_num else None
-        reply_text = f"[{title_tag}]\n{followup_q}" if title_tag else followup_q
+        
+        if ack_msg:
+            reply_text = f"{ack_msg}\n\n[{title_tag}]\n{followup_q}" if title_tag else f"{ack_msg}\n\n{followup_q}"
+        else:
+            intro = f"Got it! Staying on {title_tag}, let's dive deeper into this:" if title_tag else "Got it! Let's dive deeper:"
+            reply_text = f"{intro}\n\n[{title_tag}]\n{followup_q}" if title_tag else f"{intro}\n\n{followup_q}"
+
         return {
             "reply": reply_text,
             "done": False,
@@ -175,6 +186,9 @@ def interview(request: InterviewRequest):
     # -------------------------------------------------------------
     # 5. ADVANCE TO NEXT CURRICULUM DAY QUESTION
     # -------------------------------------------------------------
+    prev_day_num = last_turn.get("day")
+    prev_title = get_day_title_str(prev_day_num) if prev_day_num else None
+
     next_day(session_id)
     current_index = get_current_day_index(session_id)
 
@@ -195,14 +209,22 @@ def interview(request: InterviewRequest):
     next_day_num = cohort_days[current_index]
     next_q = generate_question(candidate_obj, next_day_num, history=session.get("history", []))
     add_question(session_id, next_q, day_number=next_day_num, is_followup=False)
-    title_tag = get_day_title_str(next_day_num)
+    next_title = get_day_title_str(next_day_num)
+
+    prefix = ack_msg if ack_msg else "Understood!"
+    if prev_title and prev_title != next_title:
+        transition = f"That concludes our discussion on {prev_title}. Let's move on to our next topic: **{next_title}**."
+    else:
+        transition = f"Let's move on to our next topic: **{next_title}**."
+
+    reply_text = f"{prefix} {transition}\n\n[{next_title}]\n{next_q}"
 
     return {
-        "reply": f"[{title_tag}]\n{next_q}",
+        "reply": reply_text,
         "done": False,
         "meta": {
             "questionCount": session.get("questionCount", question_count + 1),
             "daysCovered": session.get("daysCovered", days_covered),
-            "currentDayTitle": title_tag
+            "currentDayTitle": next_title
         }
     }

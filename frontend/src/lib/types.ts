@@ -55,12 +55,32 @@ export interface CurriculumFile {
   days: CurriculumDay[];
 }
 
-// API contract
+export interface DayWiseBreakdownItem {
+  dayNumber: number;
+  dayTitle: string;
+  topic?: string;
+  moduleTitle?: string;
+  question: string;
+  answer: string;
+  score: number;
+  status: string;
+  keyConcept?: string;
+  evaluation: string;
+  whereLacking: string;
+  isStrong?: boolean;
+  improvementTopic?: string;
+  strongTopic?: string;
+  summaryNote?: string;
+  tools?: string[];
+  objectives?: string[];
+}
+
 export interface InterviewFeedback {
   summary: string;
   strengths: string[];
   gaps: string[];
   next: string[];
+  dayWiseBreakdown?: DayWiseBreakdownItem[];
 }
 
 export interface InterviewResponse {

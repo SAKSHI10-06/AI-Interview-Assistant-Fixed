@@ -58,10 +58,11 @@ def evaluate_answer(question, answer):
     if not answer or len(answer.strip()) == 0:
         return {
             "score": 1,
-            "followup_needed": True,
+            "followup_needed": False,
             "is_evasive": True,
             "feedback": "Candidate provided no response.",
-            "key_concept": "N/A"
+            "key_concept": "N/A",
+            "ack_message": "No response provided. That's fine—let's move on to the next topic."
         }
 
     lower_ans = answer.lower().strip()
@@ -73,7 +74,8 @@ def evaluate_answer(question, answer):
             "followup_needed": False,
             "is_evasive": True,
             "feedback": "Candidate response appears to be random non-technical characters.",
-            "key_concept": "Invalid Input"
+            "key_concept": "Invalid Input",
+            "ack_message": "That response didn't seem related to our technical topic, but no problem! Let's move forward."
         }
 
     # 2. Anti-Exploit Check: Question Copy-Paste
@@ -83,7 +85,8 @@ def evaluate_answer(question, answer):
             "followup_needed": False,
             "is_evasive": True,
             "feedback": "Candidate repeated the interview question text instead of providing an original technical answer.",
-            "key_concept": "Question Repetition"
+            "key_concept": "Question Repetition",
+            "ack_message": "It looks like the question was repeated without an answer, but let's move on to the next area."
         }
 
     # 3. Anti-Exploit Check: Evasive / Unsure Response ("idk", "don't know", "pata nahi")
@@ -94,7 +97,8 @@ def evaluate_answer(question, answer):
             "followup_needed": False,
             "is_evasive": True,
             "feedback": "Candidate indicated lack of familiarity or gave an evasive answer.",
-            "key_concept": "Unfamiliar Topic"
+            "key_concept": "Unfamiliar Topic",
+            "ack_message": "No problem at all! It's completely fine if you're not familiar with that specific detail."
         }
 
     prompt = f"""
@@ -114,7 +118,8 @@ Return ONLY valid JSON matching this exact structure:
     "followup_needed": true,
     "is_evasive": false,
     "feedback": "Concise 1-2 sentence assessment highlighting key technical strengths or missing details.",
-    "key_concept": "Specific technical tool, mechanism, or term mentioned by candidate (e.g., HNSW, Redis, LoRA, MCP, FastAPI, RAG, etc.)"
+    "key_concept": "Specific technical tool, mechanism, or term mentioned by candidate (e.g., HNSW, Redis, LoRA, MCP, FastAPI, RAG, etc.)",
+    "ack_message": "Optional brief polite 1-sentence acknowledgment if candidate expressed uncertainty or answered off-topic, otherwise empty string ''"
 }}
 
 Scoring Rules:
@@ -132,6 +137,8 @@ Scoring Rules:
                 cleaned = cleaned.replace("```json", "").replace("```", "").strip()
             res = json.loads(cleaned)
             if "score" in res and "followup_needed" in res:
+                if res.get("is_evasive") and not res.get("ack_message"):
+                    res["ack_message"] = "No problem at all! That's fine—let's move on."
                 return res
         except Exception as e:
             print("[Evaluator] JSON parse error:", e)

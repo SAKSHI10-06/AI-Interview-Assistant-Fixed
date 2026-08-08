@@ -1,5 +1,6 @@
 import json
 from llm_service import ask_llm
+from curriculum_service import load_curriculum, get_day, get_module_for_day
 
 def is_turn_valid(h):
     ans = (h.get("answer") or "").strip()
@@ -10,8 +11,94 @@ def is_turn_valid(h):
         return False
     return True
 
+def build_day_wise_breakdown(history):
+    breakdown = []
+    for idx, turn in enumerate(history or []):
+        day_num = turn.get("day", 1)
+        day_obj = get_day(day_num) or {}
+        module_obj = get_module_for_day(day_num) or {}
+        
+        topic_title = day_obj.get("title", f"Day {day_num} Topic")
+        day_title = f"Day {day_num}: {topic_title}"
+        module_title = module_obj.get("title", "")
+        question = turn.get("question", "")
+        answer = turn.get("answer", "")
+        eval_obj = turn.get("evaluation") or {}
+        
+        score = eval_obj.get("score", 0) if isinstance(eval_obj, dict) else 0
+        feedback_note = eval_obj.get("feedback", "") if isinstance(eval_obj, dict) else ""
+        is_evasive = eval_obj.get("is_evasive", False) if isinstance(eval_obj, dict) else False
+        key_concept = eval_obj.get("key_concept", "") if isinstance(eval_obj, dict) else ""
+
+        tools = day_obj.get("tools", [])
+        objectives = day_obj.get("objectives", [])
+        
+        tools_str = ", ".join(tools) if tools else "curriculum tooling"
+        objectives_str = "; ".join(objectives) if objectives else "core technical principles"
+        
+        if is_evasive or len(answer.strip()) < 10:
+            status = "Needs Improvement / Unanswered"
+            evaluation = f"Lacking depth on {day_title}. Candidate provided an evasive or brief answer."
+            where_lacking = (
+                f"Candidate expressed uncertainty or skipped technical detail on '{topic_title}'. "
+                f"Key areas missing: hands-on experience with {tools_str}. "
+                f"Needs improvement on objectives: {objectives_str}."
+            )
+        elif score >= 8:
+            status = "Excellent"
+            evaluation = f"Demonstrated strong technical mastery of {day_title}. {feedback_note}"
+            where_lacking = (
+                f"Strong overall response on '{topic_title}'. To reach senior proficiency, focus on "
+                f"production edge-cases, system latency optimization, and automated failovers."
+            )
+        elif score >= 5:
+            status = "Solid"
+            evaluation = f"Solid baseline understanding of {day_title}. {feedback_note}"
+            where_lacking = (
+                f"Candidate covered basic concepts of '{topic_title}' but missed key implementation "
+                f"trade-offs and metric-backed evidence. Review tools: {tools_str}."
+            )
+        else:
+            status = "Needs Improvement"
+            evaluation = f"Lacks technical depth on {day_title}. {feedback_note}"
+            where_lacking = (
+                f"Candidate response was incomplete for '{topic_title}'. Lacking depth in: {objectives_str}. "
+                f"Recommend re-studying cohort materials for Day {day_num}."
+            )
+
+        is_strong = (score >= 8)
+        strong_topic = topic_title if is_strong else None
+        improvement_topic = topic_title if not is_strong else None
+        
+        if is_strong:
+            summary_note = f"Day {day_num} ({topic_title}): Demonstrated strong technical mastery."
+        else:
+            summary_note = f"Day {day_num} ({topic_title}): Needs improvement on core technical depth and implementation trade-offs."
+
+        breakdown.append({
+            "dayNumber": day_num,
+            "dayTitle": day_title,
+            "topic": topic_title,
+            "moduleTitle": module_title,
+            "question": question,
+            "answer": answer if answer else "(No response provided)",
+            "score": score,
+            "status": status,
+            "keyConcept": key_concept,
+            "evaluation": evaluation,
+            "whereLacking": where_lacking,
+            "isStrong": is_strong,
+            "improvementTopic": improvement_topic,
+            "strongTopic": strong_topic,
+            "summaryNote": summary_note,
+            "tools": tools,
+            "objectives": objectives
+        })
+    return breakdown
+
 def generate_feedback(history):
     history = history or []
+    day_wise_breakdown = build_day_wise_breakdown(history)
     # Filter for valid, non-evasive answers with at least 10 chars of technical response
     valid_turns = [h for h in history if is_turn_valid(h)]
     
@@ -25,7 +112,8 @@ def generate_feedback(history):
                 "Re-take the technical interview session and attempt all questions.",
                 "Review the 31-day AI Cohort curriculum modules from Day 1 to Day 31.",
                 "Practice explaining technical implementation trade-offs in structured format."
-            ]
+            ],
+            "dayWiseBreakdown": day_wise_breakdown
         }
 
     # Calculate actual earned score vs max required interview score (min 8 turns * 10 pts)
@@ -83,7 +171,8 @@ Rules:
                     "summary": summary_text,
                     "strengths": data.get("strengths", []),
                     "gaps": data.get("gaps") or data.get("weaknesses") or [],
-                    "next": data.get("next") or data.get("recommendations") or []
+                    "next": data.get("next") or data.get("recommendations") or [],
+                    "dayWiseBreakdown": day_wise_breakdown
                 }
         except Exception as e:
             print("[FeedbackEngine] JSON parse error:", e)
@@ -140,5 +229,6 @@ Rules:
         "summary": summary,
         "strengths": strengths,
         "gaps": gaps,
-        "next": next_steps
+        "next": next_steps,
+        "dayWiseBreakdown": day_wise_breakdown
     }

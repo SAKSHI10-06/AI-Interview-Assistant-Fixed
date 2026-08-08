@@ -289,7 +289,7 @@ export async function forceEnd(sessionId: string): Promise<{
   }
 
   const feedback = await generateLLMFeedback(state);
-  const reply = "Interview ended. Your feedback scorecard has been generated based on all responses so far.";
+  const reply = "🏁 **Interview Ended.** Your feedback scorecard has been generated based on all responses so far.";
   state.conversationHistory.push({ role: "assistant", content: reply });
   setTimeout(() => sessions.delete(sessionId), 300_000);
 
