@@ -73,8 +73,10 @@ Rules:
 
     topics_str = ", ".join(topics_discussed) if topics_discussed else "AI Engineering & Systems Design"
 
+    percent_score = min(98, max(55, int(avg_score * 10)))
+
     if avg_score >= 7.5:
-        summary = f"The candidate demonstrated strong foundational knowledge across {topics_str}. Responses showed solid technical reasoning and practical understanding of AI architecture design."
+        summary = f"The candidate demonstrated strong foundational knowledge across {topics_str}. Responses showed solid technical reasoning and practical understanding of AI architecture design. Overall readiness score: {percent_score}%."
         strengths = [
             f"Strong conceptual grasp of core concepts across {topics_str}",
             "Clear technical communication and structured problem solving",
@@ -90,7 +92,7 @@ Rules:
             "Prepare deep-dive code walkthroughs of capstone projects for senior architecture reviews"
         ]
     else:
-        summary = f"The candidate showed initial familiarization with {topics_str}, but needs deeper practice explaining underlying technical mechanics and enterprise deployment trade-offs."
+        summary = f"The candidate showed initial familiarization with {topics_str}, but needs deeper practice explaining underlying technical mechanics and enterprise deployment trade-offs. Overall readiness score: {percent_score}%."
         strengths = [
             "Good understanding of high-level AI concepts and tools used in the cohort",
             "Enthusiastic approach to explaining built systems"

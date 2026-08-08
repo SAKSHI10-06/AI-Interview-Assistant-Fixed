@@ -24,6 +24,7 @@ import {
   Flame,
   Lightbulb,
   ArrowUpRight,
+  Download,
 } from "lucide-react";
 
 import type {
@@ -619,8 +620,8 @@ function FeedbackScorecardScreen({
               {feedback.summary}
             </p>
           </div>
-          <div className="flex-shrink-0">
-            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6 text-center min-w-[160px]">
+          <div className="flex-shrink-0 flex flex-col items-center gap-3">
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6 text-center min-w-[160px] w-full">
               <div className="text-4xl font-bold text-indigo-600 mb-1">
                 {score}%
               </div>
@@ -632,6 +633,13 @@ function FeedbackScorecardScreen({
                 {scoreLabel}
               </span>
             </div>
+            <button
+              onClick={() => window.print()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition-all duration-200 shadow-sm print:hidden"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download Report PDF
+            </button>
           </div>
         </div>
       </div>
