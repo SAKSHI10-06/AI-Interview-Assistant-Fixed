@@ -20,7 +20,9 @@ export function CohortStatsHeader() {
 
     async function loadCohortStats() {
       try {
-        const response = await fetch("http://127.0.0.1:8001/api/cohort-stats", { signal: controller.signal });
+        const backendBase = (process.env.NEXT_PUBLIC_FASTAPI_BACKEND_URL || process.env.FASTAPI_BACKEND_URL || "http://127.0.0.1:8001").replace(/\/+$/, "");
+        const url = backendBase.endsWith("/api/cohort-stats") ? backendBase : `${backendBase}/api/cohort-stats`;
+        const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw new Error("Unable to load cohort stats");
         const data: CohortStats = await response.json();
         setStats(data);

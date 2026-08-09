@@ -2,14 +2,22 @@ import json
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+WORKSPACE_ROOT = os.path.dirname(BASE_DIR)
 DATA_FILE = os.path.join(BASE_DIR, "data", "curriculum.json")
+FALLBACK_FRONTEND = os.path.join(WORKSPACE_ROOT, "frontend", "curriculum.json")
 
 def load_curriculum():
-    if not os.path.exists(DATA_FILE):
-        return {"modules": [], "days": []}
-    with open(DATA_FILE, "r", encoding="utf-8") as file:
-        data = json.load(file)
-    return data
+    # Primary: backend/data/curriculum.json
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r", encoding="utf-8") as file:
+            return json.load(file)
+
+    # Fallback: frontend/curriculum.json (workspace's frontend artifact)
+    if os.path.exists(FALLBACK_FRONTEND):
+        with open(FALLBACK_FRONTEND, "r", encoding="utf-8") as file:
+            return json.load(file)
+
+    return {"modules": [], "days": []}
 
 def get_day(day_number):
     curriculum = load_curriculum()

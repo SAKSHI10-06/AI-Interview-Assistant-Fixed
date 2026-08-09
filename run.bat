@@ -2,7 +2,7 @@
 title AI Interview Agent Launcher
 echo =======================================================
 echo    Starting AI Technical Interview Agent
-echo    Backend (FastAPI: 8001) + Frontend (Next.js: 3000)
+echo    Backend (FastAPI: 8001) + Frontend (Next.js: 8000)
 echo =======================================================
 
 echo.
@@ -14,13 +14,14 @@ echo 2. Waiting 3 seconds for Backend initialization...
 ping 127.0.0.1 -n 3 >nul
 
 echo.
-echo 3. Starting Next.js Frontend on Port 3000...
-start "AI Frontend (Port 3000)" cmd /k "cd /d %~dp0frontend && npm run dev"
+set FRONTEND_PORT=8000
+echo 3. Starting Next.js Frontend on Port %FRONTEND_PORT%...
+start "AI Frontend (Port %FRONTEND_PORT%)" cmd /k "cd /d %~dp0frontend && set PORT=%FRONTEND_PORT% && npm run dev"
 
 echo.
-echo 4. Waiting 3 seconds and opening http://localhost:3000 in your browser...
+echo 4. Waiting 3 seconds and opening http://localhost:%FRONTEND_PORT% in your browser...
 ping 127.0.0.1 -n 3 >nul
-start http://localhost:3000
+start http://localhost:%FRONTEND_PORT%
 
 echo.
 echo =======================================================

@@ -49,12 +49,13 @@ def ask_llm(prompt: str) -> str:
         ]
         for model in models_to_try:
             try:
+                frontend_origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:8000")
                 response = requests.post(
                     "https://openrouter.ai/api/v1/chat/completions",
                     headers={
                         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
                         "Content-Type": "application/json",
-                        "HTTP-Referer": "http://localhost:8000",
+                        "HTTP-Referer": frontend_origin,
                         "X-Title": "AI Technical Interview Agent"
                     },
                     json={

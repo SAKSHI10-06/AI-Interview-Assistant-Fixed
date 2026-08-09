@@ -61,7 +61,11 @@ OPENROUTER_API_KEY=your_api_key_here
 
 Run the backend server:
 ```bash
+# Locally (defaults to port 8001):
 python app.py
+
+# Or with explicit env vars (useful for deployment):
+# PORT=8001 FASTAPI_ALLOWED_ORIGINS="http://localhost:8000" uvicorn app:app --host 0.0.0.0 --port 8001
 ```
 
 #### 2. Frontend Setup
@@ -69,8 +73,22 @@ python app.py
 ```bash
 cd frontend
 npm install
-npm run dev
+# To run locally on port 8000 (recommended):
+PORT=8000 npm run dev
 ```
+
+---
+
+## 🔧 Environment Variables (important for local vs production)
+
+- `FASTAPI_ALLOWED_ORIGINS` — comma-separated origins allowed by CORS (example: `http://localhost:8000,http://127.0.0.1:8000`).
+- `PORT` or `FASTAPI_PORT` — backend port (defaults to `8001`).
+- `FASTAPI_BACKEND_URL` / `NEXT_PUBLIC_FASTAPI_BACKEND_URL` — frontend proxy base URL for the backend (example: `http://api.example.com`).
+- `OLLAMA_HOST` / `NEXT_PUBLIC_OLLAMA_HOST` — Ollama inference host (if used).
+- `OPENROUTER_API_KEY` — OpenRouter key for LLM calls.
+- `FRONTEND_ORIGIN` — origin string used when contacting some LLM providers (fallback header).
+
+Make sure you set these variables appropriately in your deployment environment rather than relying on hardcoded localhost values.
 
 ---
 

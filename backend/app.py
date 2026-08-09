@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from typing import Optional, Union, Dict, Any
 import json
 from pathlib import Path
+import os
 
 from candidate_service import (
     load_candidates,
@@ -32,9 +33,19 @@ from feedback_engine import generate_feedback
 
 app = FastAPI(title="AI Technical Interview Agent Backend")
 
+# Configure CORS allowed origins via environment variable for deployment flexibility.
+# FASTAPI_ALLOWED_ORIGINS should be a comma-separated list, e.g.:
+# FASTAPI_ALLOWED_ORIGINS="http://localhost:8000,http://127.0.0.1:8000"
+allowed_origins_env = os.getenv("FASTAPI_ALLOWED_ORIGINS")
+if allowed_origins_env:
+    allowed_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
+else:
+    # sensible local defaults (frontend may run on 8000 locally)
+    allowed_origins = ["http://localhost:8000", "http://127.0.0.1:8000", "http://localhost:3000", "http://127.0.0.1:3000"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -265,3 +276,13 @@ def interview(request: InterviewRequest):
             "currentDayTitle": next_title
         }
     }
+
+
+if __name__ == "__main__":
+    # Allow running the backend directly for local development: python app.py
+    import uvicorn
+
+    port = int(os.getenv("PORT", os.getenv("FASTAPI_PORT", "8001")))
+    host = os.getenv("HOST", "0.0.0.0")
+    print(f"Starting uvicorn on {host}:{port} (uvicorn app:app --host {host} --port {port})")
+    uvicorn.run("app:app", host=host, port=port, log_level="info")

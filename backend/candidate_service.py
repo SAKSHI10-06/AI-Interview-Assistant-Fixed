@@ -2,14 +2,24 @@ import json
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+WORKSPACE_ROOT = os.path.dirname(BASE_DIR)
 DATA_FILE = os.path.join(BASE_DIR, "data", "candidates.json")
+FALLBACK_FRONTEND = os.path.join(WORKSPACE_ROOT, "frontend", "candidates.json")
 
 def load_candidates():
-    if not os.path.exists(DATA_FILE):
-        return []
-    with open(DATA_FILE, "r", encoding="utf-8") as file:
-        data = json.load(file)
-    return data.get("candidates", [])
+    # Primary backend data file
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r", encoding="utf-8") as file:
+            data = json.load(file)
+        return data.get("candidates", [])
+
+    # Fallback to frontend candidates.json when backend data not provided
+    if os.path.exists(FALLBACK_FRONTEND):
+        with open(FALLBACK_FRONTEND, "r", encoding="utf-8") as file:
+            data = json.load(file)
+        return data.get("candidates", [])
+
+    return []
 
 def get_candidate(candidate_input):
     if isinstance(candidate_input, dict):

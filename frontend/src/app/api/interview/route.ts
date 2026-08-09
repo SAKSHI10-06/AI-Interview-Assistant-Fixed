@@ -1,6 +1,10 @@
 import { NextRequest } from "next/server";
 
-const FASTAPI_BACKEND_URL = process.env.FASTAPI_BACKEND_URL || "http://127.0.0.1:8001/api/interview";
+// Backend URL can be provided as a full path or base URL via env vars. Support both NEXT_PUBLIC and server-only env names.
+const backendEnv = process.env.FASTAPI_BACKEND_URL || process.env.NEXT_PUBLIC_FASTAPI_BACKEND_URL || "http://127.0.0.1:8001";
+const FASTAPI_BACKEND_URL = backendEnv.endsWith("/api/interview")
+  ? backendEnv
+  : backendEnv.replace(/\/+$/, "") + "/api/interview";
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +39,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     console.error("Interview API error connecting to FastAPI backend:", err);
     return Response.json(
-      { error: "FastAPI Backend is unreachable. Please make sure uvicorn app:app --port 8000 is running." },
+      { error: `FastAPI Backend is unreachable. Please ensure FASTAPI_BACKEND_URL is set and the backend is reachable at ${FASTAPI_BACKEND_URL}` },
       { status: 500 }
     );
   }

@@ -1,6 +1,6 @@
 Write-Host "=======================================================" -ForegroundColor Cyan
 Write-Host "   Starting AI Technical Interview Agent" -ForegroundColor Cyan
-Write-Host "   Backend (FastAPI: 8001) + Frontend (Next.js: 3000)" -ForegroundColor Cyan
+Write-Host "   Backend (FastAPI: 8001) + Frontend (Next.js: 8000)" -ForegroundColor Cyan
 Write-Host "=======================================================" -ForegroundColor Cyan
 
 $rootDir = $PSScriptRoot
@@ -13,12 +13,13 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$rootDir\back
 Start-Sleep -Seconds 3
 
 # 3. Start Frontend
-Write-Host "2. Starting Next.js Frontend on Port 3000..." -ForegroundColor Yellow
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$rootDir\frontend'; npm run dev"
+$frontendPort = 8000
+Write-Host "2. Starting Next.js Frontend on Port $frontendPort..." -ForegroundColor Yellow
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$rootDir\frontend'; $env:PORT=$frontendPort; npm run dev"
 
 # 4. Open Browser
 Start-Sleep -Seconds 3
-Write-Host "`n3. Opening http://localhost:3000 in your browser..." -ForegroundColor Green
-Start-Process "http://localhost:3000"
+Write-Host "`n3. Opening http://localhost:$frontendPort in your browser..." -ForegroundColor Green
+Start-Process "http://localhost:$frontendPort"
 
 Write-Host "`nBoth services are now running!" -ForegroundColor Green
