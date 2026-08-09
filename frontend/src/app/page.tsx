@@ -160,6 +160,7 @@ export default function Home() {
 
   // ── Restart Assessment for Same Candidate Handler ──
   const handleRestartCurrentCandidate = useCallback(() => {
+    // Reset all interview state before starting a fresh assessment.
     setMessages([]);
     setQuestionCount(0);
     setDaysCovered([]);
@@ -242,6 +243,7 @@ export default function Home() {
         const estimatedTurnScore = avgWords >= 35 ? 8.5 : avgWords >= 15 ? 6 : avgWords >= 5 ? 3.5 : 0;
         const earnedScore = candidateMsgs.length * estimatedTurnScore;
         const maxPossible = Math.max(8, candidateMsgs.length) * 10;
+        //Calculate the candidate's overall readiness percentage from the interview score.
         const computedPercent = candidateMsgs.length === 0 ? 0 : Math.min(98, Math.max(0, Math.round((earnedScore / maxPossible) * 100)));
 
         const defaultSummary = computedPercent === 0
